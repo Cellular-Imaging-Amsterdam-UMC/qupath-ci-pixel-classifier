@@ -46,7 +46,7 @@ final class FeaturePreviewWindow {
     private final ComboBox<Integer> band = new ComboBox<>();
     private final ImageView imageView = new ImageView();
     private final Label status = note("");
-    private final Button refresh = new Button("Refresh view");
+    private final Button refresh = CiUi.button("Refresh view");
     private final Supplier<QuPathViewer> viewer;
     private final Supplier<TrainingSettings> settings;
     private final Executor worker;

@@ -56,6 +56,11 @@ final class ClassifierLoader {
     });
 
     private Stage stage;
+    private ImageDataRef workflow;
+    private WorkflowPixels.Settings workflowResult;
+
+    private record ImageDataRef(qupath.lib.images.ImageData<java.awt.image.BufferedImage> image,
+                                WorkflowPixels.Settings previous) {}
     private ComboBox<String> projects;
     private Label status;
     private Button edit;
@@ -71,6 +76,22 @@ final class ClassifierLoader {
     ClassifierLoader(QuPathGUI qupath, ClassifierWorkspace trainer) {
         this.qupath = qupath;
         this.trainer = trainer;
+    }
+
+    static WorkflowPixels.Settings workflow(QuPathGUI qupath, qupath.lib.images.ImageData<java.awt.image.BufferedImage> image,
+                                             WorkflowPixels.Settings previous) {
+        var loader = new ClassifierLoader(qupath, null);
+        loader.workflow = new ImageDataRef(image, previous);
+        loader.create();
+        loader.populateProjectNames();
+        if (previous != null && loader.projects.getItems().contains(previous.classifier()))
+            loader.projects.setValue(previous.classifier());
+        else if (!loader.projects.getItems().isEmpty())
+            loader.projects.setValue(loader.projects.getItems().getFirst());
+        if (loader.projects.getValue() != null && !loader.busy && loader.selection == null)
+            loader.openProject(loader.projects.getValue());
+        loader.stage.showAndWait();
+        return loader.workflowResult;
     }
 
     void show() {
@@ -95,7 +116,8 @@ final class ClassifierLoader {
     private void create() {
         stage = new Stage();
         stage.initOwner(qupath.getStage());
-        stage.setTitle("CI Pixel Classifier · Load classifier");
+        stage.setTitle("CI Pixel Classifier · Load classifier" + (workflow == null ? "" : " · Workflow settings"));
+        if (workflow != null) stage.initModality(javafx.stage.Modality.WINDOW_MODAL);
         stage.setMinWidth(415);
         WindowStyle.decorate(stage);
 
@@ -107,9 +129,9 @@ final class ClassifierLoader {
             if (projects.getValue() != null)
                 openProject(projects.getValue());
         });
-        reload = new Button("Refresh");
+        reload = CiUi.button("Refresh");
         reload.setOnAction(e -> populateProjectNames());
-        browse = new Button("Open JSON…");
+        browse = CiUi.button("Open JSON…");
         browse.setOnAction(e -> openFile());
 
         show = new CheckBox("Show prediction in viewer");
@@ -137,7 +159,7 @@ final class ClassifierLoader {
         var statusTooltip = new Tooltip();
         statusTooltip.textProperty().bind(status.textProperty());
         status.setTooltip(statusTooltip);
-        edit = new Button("Edit…");
+        edit = CiUi.button("Edit…");
         edit.setId("edit-loaded-classifier");
         edit.setMinWidth(Region.USE_PREF_SIZE);
         edit.getStyleClass().add("primary");
@@ -153,6 +175,31 @@ final class ClassifierLoader {
         var root = new VBox(10, sourceCard, card("Preview", show, field("Prediction region", region),
                         field("Opacity", opacity, row(opacity, opacityLabel))),
                 card("Apply classifier", actions, projectSave), footer);
+        if (workflow != null) {
+            browse.setVisible(false);
+            browse.setManaged(false);
+            var saved = workflow.previous();
+            var detections = new CheckBox("Create detections");
+            detections.setSelected(saved != null && saved.detections());
+            var area = new javafx.scene.control.TextField(Double.toString(saved == null ? 0 : saved.minimumArea()));
+            var hole = new javafx.scene.control.TextField(Double.toString(saved == null ? 0 : saved.minimumHole()));
+            root.getChildren().setAll(sourceCard, card("Apply classifier", detections,
+                    row(new Label("Minimum object area"), area), row(new Label("Minimum hole area"), hole)), footer);
+            edit.setText("Save step");
+            edit.setGraphic(null);
+            CiUi.decorate(edit);
+            edit.setOnAction(event -> {
+                try {
+                    double min = Double.parseDouble(area.getText()), minHole = Double.parseDouble(hole.getText());
+                    if (!Double.isFinite(min) || min < 0 || !Double.isFinite(minHole) || minHole < 0)
+                        throw new IllegalArgumentException();
+                    workflowResult = new WorkflowPixels.Settings(projects.getValue(), detections.isSelected(), min, minHole);
+                    stage.hide();
+                } catch (RuntimeException ignored) {
+                    status.setText("Enter non-negative areas.");
+                }
+            });
+        }
         root.setPadding(new Insets(10));
         stage.setScene(WindowStyle.scene(root, 495, -1));
         stage.setOnHidden(e -> {
@@ -190,7 +237,7 @@ final class ClassifierLoader {
         var project = qupath.getProject();
         if (project == null)
             return;
-        var settings = trainer.settingsForImport();
+        var settings = workflow == null ? trainer.settingsForImport() : TrainingSettings.defaults(workflow.image());
         load(() -> new Selection(NativeClassifierIO.inspect(project.getPixelClassifiers().get(name),
                 settings), name, name));
     }
@@ -206,7 +253,7 @@ final class ClassifierLoader {
             return;
         previousFolder = file.getParentFile();
         projects.getSelectionModel().clearSelection();
-        var settings = trainer.settingsForImport();
+        var settings = workflow == null ? trainer.settingsForImport() : TrainingSettings.defaults(workflow.image());
         load(() -> new Selection(NativeClassifierIO.read(file.toPath(), settings), file.getName(), ""));
     }
 
@@ -244,11 +291,11 @@ final class ClassifierLoader {
 
     private void refreshPrediction() {
         var classifier = selection == null ? null : selection.imported().classifier();
-        var image = qupath.getImageData();
+        var image = workflow == null ? qupath.getImageData() : workflow.image();
         boolean compatible = classifier != null && image != null && classifier.supportsImage(image);
         active.set(classifier);
         applicable.set(compatible ? classifier : null);
-        prediction.show(stage.isShowing() && show.isSelected() && compatible ? qupath.getViewer() : null,
+        prediction.show(workflow == null && stage.isShowing() && show.isSelected() && compatible ? qupath.getViewer() : null,
                 classifier, opacity.getValue());
         show.setDisable(!compatible);
         projects.setDisable(busy || projects.getItems().isEmpty());

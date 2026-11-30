@@ -96,10 +96,10 @@ final class TrainingEditor {
             }
         });
 
-        var editParameters = new Button("Parameters…");
+        var editParameters = CiUi.button("Parameters…");
         editParameters.setMinWidth(Region.USE_PREF_SIZE);
         editParameters.setOnAction(e -> editParameters());
-        var resolutionPresets = new MenuButton("Presets");
+        var resolutionPresets = CiUi.menu("Presets");
         resolutionPresets.setMinWidth(Region.USE_PREF_SIZE);
         addChoice(resolutionPresets, "Full resolution · 1×", () -> setDownsample("1"));
         addChoice(resolutionPresets, "Fine · 2×", () -> setDownsample("2"));
@@ -123,7 +123,7 @@ final class TrainingEditor {
         });
         channels.setMaxWidth(Double.MAX_VALUE);
         features.setMaxWidth(Double.MAX_VALUE);
-        var useImageChannels = new Button("Use image channels");
+        var useImageChannels = CiUi.button("Use image channels");
         useImageChannels.setMinWidth(Region.USE_PREF_SIZE);
         useImageChannels.getStyleClass().add("small-action");
         useImageChannels.setOnAction(e -> {
@@ -132,7 +132,7 @@ final class TrainingEditor {
             updating = false;
             inputChanged();
         });
-        var scalePresets = new MenuButton("Presets");
+        var scalePresets = CiUi.menu("Presets");
         addChoice(scalePresets, "Single scale · 1", () -> scales.setText("1"));
         addChoice(scalePresets, "Fine detail · 0.5, 1, 2", () -> scales.setText("0.5, 1, 2"));
         addChoice(scalePresets, "Multiscale · 1, 2, 4, 8", () -> scales.setText("1, 2, 4, 8"));
@@ -144,7 +144,7 @@ final class TrainingEditor {
                 field("Channels", channels, row(channels, useImageChannels)), missingChannels,
                 field("Feature filters", features),
                 field("Scales in classifier pixels", scales, row(scales, scalePresets)));
-        var replacePipeline = new Button("Use editable features");
+        var replacePipeline = CiUi.button("Use editable features");
         replacePipeline.setOnAction(e -> {
             importedPipeline = null;
             updateModes();
@@ -153,10 +153,10 @@ final class TrainingEditor {
         importedFields = new VBox(9, note("Training will reuse the imported feature pipeline exactly."),
                 replacePipeline);
         var featuresCard = card("Features", featureFields, importedFields);
-        var preview = new Button("Show filters…");
+        var preview = CiUi.button("Show filters…");
         preview.setId("show-filters");
         preview.setOnAction(e -> showFeatures.run());
-        var importance = new Button("Importance…");
+        var importance = CiUi.button("Importance…");
         importance.setId("filter-importance");
         importance.setOnAction(e -> showImportance.run());
         importance.setTooltip(new Tooltip("Calculate channel, filter and scale importance using Random trees."));
@@ -164,7 +164,7 @@ final class TrainingEditor {
         featureHeader.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         featuresCard.getChildren().addFirst(featureHeader);
 
-        var clearFitted = new Button("Fit new preprocessing");
+        var clearFitted = CiUi.button("Fit new preprocessing");
         clearFitted.setOnAction(e -> {
             fitted = null;
             updateModes();
@@ -314,7 +314,7 @@ final class TrainingEditor {
 
     private void editParameters() {
         var params = model.getValue().create(parameters).getParameterList();
-        var dialog = new Dialog<ButtonType>();
+        var dialog = CiUi.<ButtonType>dialog();
         dialog.initOwner(content.getScene().getWindow());
         dialog.setTitle("Classifier parameters");
         dialog.getDialogPane().setContent(new ParameterPanelFX(params).getPane());

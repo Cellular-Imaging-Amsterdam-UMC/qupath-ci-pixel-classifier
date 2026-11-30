@@ -194,7 +194,7 @@ final class ClassifierWorkspace {
         imageLabel = note("");
         imageLabel.setWrapText(false);
         imageLabel.setMinWidth(0);
-        var load = new Button("Load…");
+        var load = CiUi.button("Load…");
         load.setOnAction(e -> openLoader.run());
         compact = new ToggleButton();
         compact.setId("training-layout-toggle");
@@ -205,7 +205,7 @@ final class ClassifierWorkspace {
         collapseGlyph.getStyleClass().add("window-toggle-glyph");
         compact.setGraphic(collapseGlyph);
         updateCollapseButton(false);
-        var reset = new MenuButton("Settings");
+        var reset = CiUi.menu("Settings");
         addChoice(reset, "Reset training settings", () -> {
             applySettings(TrainingSettings.defaults(image.get()));
             trainingChanged();
@@ -240,16 +240,17 @@ final class ClassifierWorkspace {
         status = note("");
         status.setId("workspace-status");
         status.setMinWidth(0);
-        train = new Button("Train classifier");
+        train = CiUi.button("Train classifier");
         train.setId("train");
         train.getStyleClass().add("primary");
         train.setOnAction(e -> train());
-        export = new Button("Export JSON…");
+        export = CiUi.button("Export JSON…");
         export.setId("export-classifier");
         export.setOnAction(e -> exportFile());
         var undo = createUndoButton();
         var footer = row(status, progress, undo, export, train);
-        footer.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(status, Priority.ALWAYS);
+        footer.setAlignment(Pos.CENTER_RIGHT);
         footer.getStyleClass().add("workspace-footer");
 
         var root = new BorderPane(scroll, header, null, footer, null);
@@ -286,10 +287,10 @@ final class ClassifierWorkspace {
         classRows = new VBox(6);
         classRows.setId("training-classes");
         trainingPixels = new TrainingSampleChart();
-        var more = new Button("Choose project images…");
+        var more = CiUi.button("Choose project images…");
         more.disableProperty().bind(qupath.projectProperty().isNull());
         more.setOnAction(e -> chooseTrainingImages());
-        validate = new Button("Validate…");
+        validate = CiUi.button("Validate…");
         validate.setId("validate-by-image");
         validate.setTooltip(new Tooltip("Hold out one annotated image at a time. Choose at least two images."));
         validate.setOnAction(e -> validateImages());
@@ -510,7 +511,7 @@ final class ClassifierWorkspace {
             return;
         var choices = ProjectDialogs.createImageChoicePane(qupath, project.getImageList(), trainingEntries,
                 "The open image is already included.");
-        var dialog = new Dialog<ButtonType>();
+        var dialog = CiUi.<ButtonType>dialog();
         dialog.initOwner(stage);
         dialog.setTitle("Training images");
         dialog.setResizable(true);

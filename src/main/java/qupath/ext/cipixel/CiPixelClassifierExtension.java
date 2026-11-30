@@ -36,7 +36,8 @@ public final class CiPixelClassifierExtension implements QuPathExtension {
         var license = new MenuItem("License and source…");
         license.setOnAction(e -> showLicense(qupath));
         workspace.setLoader(() -> workspace.switchTo(loader::show));
-        menu.getItems().addAll(train, load, license);
+        var batch = CiBatch.action(qupath, "CI Pixel Classifier", WorkflowPixels::configure, WorkflowPixels::run);
+        menu.getItems().addAll(train, load, batch, license);
         qupath.getMenu("Extensions", true).getItems().add(menu);
     }
 

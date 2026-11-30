@@ -45,7 +45,7 @@ final class AnalysisWindows {
             });
             return row;
         });
-        var open = new Button("Show selected filter");
+        var open = CiUi.button("Show selected filter");
         open.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
         open.setOnAction(e -> preview.accept(table.getSelectionModel().getSelectedItem().band()));
         var description = note("Scores come from a separate Random Trees fit. Select a row to preview that filter.");
