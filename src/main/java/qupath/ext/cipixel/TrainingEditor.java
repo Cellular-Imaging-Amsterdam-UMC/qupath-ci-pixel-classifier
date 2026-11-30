@@ -489,7 +489,7 @@ final class TrainingEditor {
     }
 
     static void addChoice(MenuButton control, String label, Runnable action) {
-        var item = new MenuItem(label);
+        var item = CiUi.item(label);
         item.setOnAction(e -> action.run());
         control.getItems().add(item);
     }

@@ -57,6 +57,7 @@ final class ClassifierLoader {
 
     private Stage stage;
     private ImageDataRef workflow;
+    private javafx.stage.Window workflowOwner;
     private WorkflowPixels.Settings workflowResult;
 
     private record ImageDataRef(qupath.lib.images.ImageData<java.awt.image.BufferedImage> image,
@@ -78,10 +79,11 @@ final class ClassifierLoader {
         this.trainer = trainer;
     }
 
-    static WorkflowPixels.Settings workflow(QuPathGUI qupath, qupath.lib.images.ImageData<java.awt.image.BufferedImage> image,
+    static WorkflowPixels.Settings workflow(QuPathGUI qupath, javafx.stage.Window owner, qupath.lib.images.ImageData<java.awt.image.BufferedImage> image,
                                              WorkflowPixels.Settings previous) {
         var loader = new ClassifierLoader(qupath, null);
         loader.workflow = new ImageDataRef(image, previous);
+        loader.workflowOwner = owner;
         loader.create();
         loader.populateProjectNames();
         if (previous != null && loader.projects.getItems().contains(previous.classifier()))
@@ -115,9 +117,9 @@ final class ClassifierLoader {
 
     private void create() {
         stage = new Stage();
-        stage.initOwner(qupath.getStage());
+        stage.initOwner(workflowOwner == null ? qupath.getStage() : workflowOwner);
         stage.setTitle("CI Pixel Classifier · Load classifier" + (workflow == null ? "" : " · Workflow settings"));
-        if (workflow != null) stage.initModality(javafx.stage.Modality.WINDOW_MODAL);
+        if (workflowOwner == qupath.getStage()) stage.initModality(javafx.stage.Modality.WINDOW_MODAL);
         stage.setMinWidth(415);
         WindowStyle.decorate(stage);
 

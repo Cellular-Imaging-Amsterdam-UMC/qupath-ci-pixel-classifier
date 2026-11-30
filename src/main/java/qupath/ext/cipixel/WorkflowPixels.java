@@ -18,10 +18,15 @@ public final class WorkflowPixels {
     record Settings(String classifier, boolean detections, double minimumArea, double minimumHole) {}
 
     public static JsonObject configure(QuPathGUI gui, ImageData<BufferedImage> image, JsonObject old) throws Exception {
+        return configure(gui, gui.getStage(), image, old);
+    }
+
+    public static JsonObject configure(QuPathGUI gui, javafx.stage.Window owner,
+                                       ImageData<BufferedImage> image, JsonObject old) throws Exception {
         if (gui.getProject().getPixelClassifiers().getNames().isEmpty())
             throw new IllegalArgumentException("Save a trained classifier in this QuPath project first.");
         var gson = new Gson();
-        var settings = ClassifierLoader.workflow(gui, image, old.isEmpty() ? null : gson.fromJson(old, Settings.class));
+        var settings = ClassifierLoader.workflow(gui, owner, image, old.isEmpty() ? null : gson.fromJson(old, Settings.class));
         return settings == null ? null : gson.toJsonTree(settings).getAsJsonObject();
     }
 
