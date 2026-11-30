@@ -64,3 +64,9 @@ The CI Pixel Classifier software is licensed under the [GNU General Public Licen
 The [releases](https://github.com/Cellular-Imaging-Amsterdam-UMC/qupath-ci-pixel-classifier/releases) link to the tagged source used to build each binary. The build scripts in that source can rebuild the extension against the separately distributed [QuPath 0.7.0 source and libraries](https://github.com/qupath/qupath/tree/v0.7.0). The Gradle wrapper included with the source is [Apache-2.0 licensed](gradle/wrapper/LICENSE).
 
 The software license applies to the extension code and its build and test code. The tutorial website, video, subtitles and screenshots are outside that license. Copyright in *Pancreatic Islet Cells of the Mouse*, including the image as shown in the tutorial, remains with its creator. The image is used with the copyright holder’s permission. Contact the copyright holder about reusing the image.
+
+## CI Workflow
+
+CI Workflow uses the extension's processing settings and runs the step on the
+complete set of images routed to it. Install the workflow extension alongside
+this build to use the step. [CI Workflow](https://github.com/Cellular-Imaging-Amsterdam-UMC/qupath-ci-workflow)
