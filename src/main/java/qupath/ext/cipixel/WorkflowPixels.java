@@ -45,11 +45,11 @@ public final class WorkflowPixels {
                 if (s.detections()) PixelClassifierTools.createDetectionsFromPixelClassifier(data, classifier, s.minimumArea(), s.minimumHole());
                 else PixelClassifierTools.createAnnotationsFromPixelClassifier(data, classifier, s.minimumArea(), s.minimumHole());
                 var task = new FutureTask<>(() -> {
-                    if (gui.getProject() != project || cancelled.getAsBoolean()) throw new CancellationException();
+                    if (cancelled.getAsBoolean() || gui != null && gui.getProject() != project) throw new CancellationException();
                     entry.saveImageData(data);
                     return null;
                 });
-                javafx.application.Platform.runLater(task);
+                if (gui == null) task.run(); else javafx.application.Platform.runLater(task);
                 task.get();
             }
             progress.accept((double)(i+1)/images.size(), entry.getImageName() + " · Saved");

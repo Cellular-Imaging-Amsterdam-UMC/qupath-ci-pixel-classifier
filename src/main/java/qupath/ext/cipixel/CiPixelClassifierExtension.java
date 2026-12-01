@@ -24,7 +24,12 @@ public final class CiPixelClassifierExtension implements QuPathExtension {
         workspace = new ClassifierWorkspace(qupath);
         var loader = new ClassifierLoader(qupath, workspace);
         var menu = CiUi.menuGroup("CI Pixel Classifier");
-        menu.setGraphic(WindowStyle.iconView(16));
+        var menuIcon = new javafx.scene.image.ImageView(new javafx.scene.image.Image(
+                CiPixelClassifierExtension.class.getResourceAsStream("workflow-step.png")));
+        menuIcon.setFitWidth(16);
+        menuIcon.setFitHeight(16);
+        menuIcon.setPreserveRatio(true);
+        menu.setGraphic(menuIcon);
         var train = CiUi.item("Train classifier…");
         train.setGraphic(WindowStyle.iconView(16));
         train.setOnAction(e -> {
