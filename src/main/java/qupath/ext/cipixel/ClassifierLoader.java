@@ -185,8 +185,12 @@ final class ClassifierLoader {
             detections.setSelected(saved != null && saved.detections());
             var area = new javafx.scene.control.TextField(Double.toString(saved == null ? 0 : saved.minimumArea()));
             var hole = new javafx.scene.control.TextField(Double.toString(saved == null ? 0 : saved.minimumHole()));
+            var cancel = CiUi.button("Cancel");
+            cancel.setOnAction(event -> stage.hide());
+            footer.getChildren().setAll(cancel, edit);
+            footer.setAlignment(Pos.CENTER_RIGHT);
             root.getChildren().setAll(sourceCard, card("Apply classifier", detections,
-                    row(new Label("Minimum object area"), area), row(new Label("Minimum hole area"), hole)), footer);
+                    row(new Label("Minimum object area"), area), row(new Label("Minimum hole area"), hole)), status, footer);
             edit.setText("Save step");
             edit.setGraphic(null);
             CiUi.decorate(edit);
@@ -310,7 +314,7 @@ final class ClassifierLoader {
             status.setText(projects.getItems().isEmpty() ? "Open a classifier JSON file." : "Choose a project classifier or open JSON.");
         else if (image == null)
             status.setText(selection.source() + "\nOpen an image to preview the classifier.");
-        else if (!compatible)
+        else if (workflow == null && !compatible)
             status.setText(selection.source() + "\nThe image channels are incompatible.");
         else
             status.setText(selection.source() + "\n" + selection.imported().description());

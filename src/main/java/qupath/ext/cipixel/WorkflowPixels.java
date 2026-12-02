@@ -2,6 +2,7 @@ package qupath.ext.cipixel;
 
 import com.google.gson.*;
 import qupath.lib.gui.QuPathGUI;
+import qupath.lib.gui.viewer.QuPathViewer;
 import qupath.lib.images.ImageData;
 import qupath.lib.projects.Project;
 import qupath.lib.projects.ProjectImageEntry;
@@ -46,7 +47,17 @@ public final class WorkflowPixels {
                 else PixelClassifierTools.createAnnotationsFromPixelClassifier(data, classifier, s.minimumArea(), s.minimumHole());
                 var task = new FutureTask<>(() -> {
                     if (cancelled.getAsBoolean() || gui != null && gui.getProject() != project) throw new CancellationException();
+                    var open = gui == null ? List.<ImageData<BufferedImage>>of() :
+                            gui.getViewerManager().getAllViewers().stream().map(QuPathViewer::getImageData)
+                                    .filter(shown -> shown != null && entry.equals(project.getEntry(shown))).distinct().toList();
+                    if (open.stream().anyMatch(ImageData::isChanged))
+                        throw new IllegalStateException("Save " + entry.getImageName() + " before applying the pixel classifier.");
                     entry.saveImageData(data);
+                    for (var shown : open) {
+                        shown.getHierarchy().getSelectionModel().clearSelection();
+                        shown.getHierarchy().setHierarchy(data.getHierarchy());
+                        shown.setChanged(false);
+                    }
                     return null;
                 });
                 if (gui == null) task.run(); else javafx.application.Platform.runLater(task);
