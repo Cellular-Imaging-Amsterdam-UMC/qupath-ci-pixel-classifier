@@ -1,5 +1,7 @@
 # CI Pixel Classifier for QuPath 0.7
 
+[QuPath CI catalog and documentation](https://cellular-imaging-amsterdam-umc.github.io/qupath-ci-catalog/)
+
 Train and reuse QuPath pixel classifiers in a single workspace. It follows QuPath’s Light and Dark themes, remembers the last training setup, and uses QuPath 0.7’s native classifier JSON for both import and export.
 
 [Read the guide and watch the captioned Islet tutorial](https://cellular-imaging-amsterdam-umc.github.io/qupath-ci-pixel-classifier/).
