@@ -16,6 +16,10 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.RadioButton;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Slider;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
@@ -180,17 +184,65 @@ final class ClassifierLoader {
         if (workflow != null) {
             browse.setVisible(false);
             browse.setManaged(false);
-            var saved = workflow.previous();
-            var detections = new CheckBox("Create detections");
-            detections.setSelected(saved != null && saved.detections());
-            var area = new javafx.scene.control.TextField(Double.toString(saved == null ? 0 : saved.minimumArea()));
-            var hole = new javafx.scene.control.TextField(Double.toString(saved == null ? 0 : saved.minimumHole()));
+            var saved = workflow.previous() == null ? WorkflowPixels.Settings.defaults() : workflow.previous();
+            var type = new ToggleGroup();
+            var annotations = new RadioButton("Annotations");
+            var detections = new RadioButton("Detections");
+            annotations.setToggleGroup(type);
+            detections.setToggleGroup(type);
+            type.selectToggle(saved.detections() ? detections : annotations);
+
+            var scope = combo(WorkflowPixels.Region.values());
+            scope.setValue(saved.region());
+            scope.setMaxWidth(Double.MAX_VALUE);
+            var area = new TextField(Double.toString(saved.minimumArea()));
+            var hole = new TextField(Double.toString(saved.minimumHole()));
+            var areaUnits = note("Uses µm² on calibrated images and px² on uncalibrated images.");
+            var split = option("Split objects", saved.split(), "Create a separate object for each connected region.");
+            var delete = option("Delete existing objects", saved.deleteExisting(), "Remove all children of each processed region. Full image removes all existing objects.");
+            var ignored = option("Create objects for ignored classes", saved.includeIgnored(), "Include classifier classes whose names end in an asterisk.");
+            var select = option("Set new objects to selected", saved.selectNew(), "Select the new objects in open QuPath viewers.");
+            var measurements = option("Add shape and intensity measurements", saved.measurements(),
+                    "Measure the shape and original image channels of the newly created objects.");
+            if (workflow.previous() == null) {
+                ChangeListener<PixelClassifier> initialClassifier = new ChangeListener<>() {
+                    @Override public void changed(javafx.beans.value.ObservableValue<? extends PixelClassifier> value,
+                                                  PixelClassifier before, PixelClassifier after) {
+                        if (after == null) return;
+                        ignored.setSelected(WorkflowPixels.allClassesIgnored(after));
+                        active.removeListener(this);
+                    }
+                };
+                active.addListener(initialClassifier);
+                ignored.setOnAction(event -> active.removeListener(initialClassifier));
+            }
             var cancel = CiUi.button("Cancel");
             cancel.setOnAction(event -> stage.hide());
             footer.getChildren().setAll(cancel, edit);
             footer.setAlignment(Pos.CENTER_RIGHT);
-            root.getChildren().setAll(sourceCard, card("Apply classifier", detections,
-                    row(new Label("Minimum object area"), area), row(new Label("Minimum hole area"), hole)), status, footer);
+            var objectOptions = new GridPane(14, 8);
+            var leftColumn = new javafx.scene.layout.ColumnConstraints();
+            var rightColumn = new javafx.scene.layout.ColumnConstraints();
+            leftColumn.setPercentWidth(52);
+            rightColumn.setPercentWidth(48);
+            objectOptions.getColumnConstraints().setAll(leftColumn, rightColumn);
+            objectOptions.addRow(0, split, delete);
+            objectOptions.addRow(1, ignored, select);
+            status.setMinHeight(0);
+            var form = new VBox(10, sourceCard, card("Create objects",
+                    field("New object type", annotations, row(annotations, detections)), field("Process in", scope),
+                    row(field("Minimum object area", area), field("Minimum hole area", hole)), areaUnits,
+                    objectOptions), card("Measurements", measurements), status);
+            var scroll = new ScrollPane(form);
+            scroll.setFitToWidth(true);
+            scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+            var screens = javafx.stage.Screen.getScreensForRectangle(workflowOwner.getX(), workflowOwner.getY(),
+                    Math.max(1, workflowOwner.getWidth()), Math.max(1, workflowOwner.getHeight()));
+            double availableHeight = (screens.isEmpty() ? javafx.stage.Screen.getPrimary() : screens.getFirst())
+                    .getVisualBounds().getHeight();
+            scroll.setPrefViewportHeight(Math.max(320, Math.min(availableHeight - 110, 620)));
+            VBox.setVgrow(scroll, javafx.scene.layout.Priority.ALWAYS);
+            root.getChildren().setAll(scroll, footer);
             edit.setText("Save step");
             edit.setGraphic(null);
             CiUi.decorate(edit);
@@ -199,15 +251,17 @@ final class ClassifierLoader {
                     double min = Double.parseDouble(area.getText()), minHole = Double.parseDouble(hole.getText());
                     if (!Double.isFinite(min) || min < 0 || !Double.isFinite(minHole) || minHole < 0)
                         throw new IllegalArgumentException();
-                    workflowResult = new WorkflowPixels.Settings(projects.getValue(), detections.isSelected(), min, minHole);
+                    workflowResult = new WorkflowPixels.Settings(projects.getValue(), detections.isSelected(), min, minHole,
+                            scope.getValue(), split.isSelected(), delete.isSelected(), ignored.isSelected(),
+                            select.isSelected(), measurements.isSelected());
                     stage.hide();
-                } catch (RuntimeException ignored) {
+                } catch (IllegalArgumentException invalid) {
                     status.setText("Enter non-negative areas.");
                 }
             });
         }
         root.setPadding(new Insets(10));
-        stage.setScene(WindowStyle.scene(root, 495, -1));
+        stage.setScene(WindowStyle.scene(root, workflow == null ? 495 : 590, -1));
         stage.setOnHidden(e -> {
             revision++;
             qupath.projectProperty().removeListener(projectChanged);
@@ -219,6 +273,14 @@ final class ClassifierLoader {
             applicable.set(null);
             busy = false;
         });
+    }
+
+    private static CheckBox option(String label, boolean selected, String tooltip) {
+        var option = new CheckBox(label);
+        option.setSelected(selected);
+        option.setWrapText(true);
+        option.setTooltip(new Tooltip(tooltip));
+        return option;
     }
 
     private void populateProjectNames() {

@@ -70,5 +70,15 @@ The software license applies to the extension code and its build and test code. 
 ## CI Workflow
 
 CI Workflow uses the extension's processing settings and runs the step on the
-complete set of images routed to it. Install the workflow extension alongside
-this build to use the step. [CI Workflow](https://github.com/Cellular-Imaging-Amsterdam-UMC/qupath-ci-workflow)
+complete set of images routed to it. Choose **Annotations** or **Detections**
+and a region. The workflow offers QuPath's minimum object and hole areas,
+splitting, replacement of existing child objects, ignored classes, and
+selection of new objects. **Full image** processes the entire image. **Current
+viewer selection** requires saved area objects selected in the open viewer
+for each input image. All annotations and TMA cores also work headlessly.
+
+Enable **Add shape and intensity measurements** to measure the new objects
+and connect the **Measurements** output in CI Workflow. New steps enable
+measurements by default. Existing configurations without the setting keep
+their previous behavior. Install the workflow extension alongside this build
+to use the step. [CI Workflow](https://github.com/Cellular-Imaging-Amsterdam-UMC/qupath-ci-workflow)
