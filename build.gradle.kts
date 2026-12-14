@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "nl.amsterdamumc"
-version = "0.3.4"
+version = "0.3.5"
 
 java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))

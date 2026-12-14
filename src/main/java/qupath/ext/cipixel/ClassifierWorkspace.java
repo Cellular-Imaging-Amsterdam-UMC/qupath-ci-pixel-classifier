@@ -210,7 +210,7 @@ final class ClassifierWorkspace {
             applySettings(TrainingSettings.defaults(image.get()));
             trainingChanged();
         });
-        var header = row(new VBox(2, title, imageLabel), load, reset, compact);
+        var header = row(new VBox(2, title, imageLabel), load, reset, compact, CiGuide.help());
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("workspace-header");
 

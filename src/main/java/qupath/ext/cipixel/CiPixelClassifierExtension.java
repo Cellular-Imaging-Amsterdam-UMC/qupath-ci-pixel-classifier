@@ -38,36 +38,14 @@ public final class CiPixelClassifierExtension implements QuPathExtension {
         });
         var load = CiUi.item("Load classifier…");
         load.setOnAction(e -> workspace.switchTo(loader::show));
-        var license = CiUi.item("License and source…");
-        license.setOnAction(e -> showLicense(qupath));
         workspace.setLoader(() -> workspace.switchTo(loader::show));
         var batch = CiBatch.action(qupath, "CI Pixel Classifier", WorkflowPixels::configure, WorkflowPixels::run);
-        menu.getItems().addAll(train, load, batch, license);
+        menu.getItems().addAll(train, load, batch);
         qupath.getMenu("Extensions", true).getItems().add(menu);
+        CiGuide.install(qupath, menu);
     }
 
-    private static void showLicense(QuPathGUI qupath) {
-        var dialog = new Alert(Alert.AlertType.INFORMATION);
-        dialog.initOwner(qupath.getStage());
-        dialog.setTitle("CI Pixel Classifier · License and source");
-        dialog.setHeaderText("GNU General Public License, version 3 or later");
-        var notice = new Label("""
-                Copyright © 2026 CI Pixel Classifier contributors.
-                Contains adaptations of QuPath. See the third-party notices for the upstream copyright notices and sources.
 
-                This software is provided without warranty. You may redistribute or modify it under the GNU GPL.
-                The license and notices are also included in the extension JAR under META-INF.
-                """.stripTrailing());
-        notice.setWrapText(true);
-        var license = new Hyperlink("Read the full GPL and third-party notices");
-        license.setOnAction(e -> QuPathGUI.openInBrowser(SOURCE + "#license"));
-        var source = new Hyperlink("Find the source code for each release");
-        source.setOnAction(e -> QuPathGUI.openInBrowser(SOURCE + "/releases"));
-        dialog.getDialogPane().setContent(new VBox(8, notice, license, source));
-        dialog.getDialogPane().setPrefWidth(515);
-        WindowStyle.decorate(dialog);
-        dialog.show();
-    }
 
     @Override
     public String getName() {

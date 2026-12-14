@@ -177,7 +177,7 @@ final class ClassifierLoader {
         });
         var footer = row(status, edit);
         footer.setAlignment(Pos.CENTER_LEFT);
-        var sourceCard = card("Load classifier", field("Project classifier", projects, row(projects, reload, browse)));
+        var sourceCard = card("Load classifier", field("Project classifier", projects, row(projects, reload, browse, CiGuide.help())));
         var root = new VBox(10, sourceCard, card("Preview", show, field("Prediction region", region),
                         field("Opacity", opacity, row(opacity, opacityLabel))),
                 card("Apply classifier", actions, projectSave), footer);
