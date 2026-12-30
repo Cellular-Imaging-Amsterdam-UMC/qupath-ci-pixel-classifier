@@ -69,6 +69,12 @@ The software license applies to the extension code and its build and test code. 
 
 ## CI Workflow
 
+In 0.3.6, choose a measurement mode after enabling shape and intensity measurements.
+The default keeps the classifier resolution. Full resolution measures the new objects
+on the input grid. The option that includes all annotations also updates existing
+area annotations across the entire image. Only the newly created objects are selected.
+The prediction resolution and object masks stay unchanged.
+
 CI Workflow uses the extension's processing settings and runs the step on the
 complete set of images routed to it. Choose **Annotations** or **Detections**
 and a region. The workflow offers QuPath's minimum object and hole areas,

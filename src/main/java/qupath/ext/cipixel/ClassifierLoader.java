@@ -203,7 +203,16 @@ final class ClassifierLoader {
             var ignored = option("Create objects for ignored classes", saved.includeIgnored(), "Include classifier classes whose names end in an asterisk.");
             var select = option("Set new objects to selected", saved.selectNew(), "Select the new objects in open QuPath viewers.");
             var measurements = option("Add shape and intensity measurements", saved.measurements(),
-                    "Measure the shape and original image channels of the newly created objects.");
+                    "Measure shape and intensity on the routed image. The classifier resolution stays unchanged.");
+            var measurementMode = combo(WorkflowPixels.MeasurementMode.values());
+            measurementMode.setId("pixel-measurement-mode");
+            measurementMode.setValue(saved.measurementMode());
+            measurementMode.setMaxWidth(Double.MAX_VALUE);
+            measurementMode.disableProperty().bind(measurements.selectedProperty().not());
+            var scopeNote = note("Includes existing area annotations across the image, even outside the prediction region.");
+            scopeNote.visibleProperty().bind(measurements.selectedProperty().and(measurementMode.valueProperty()
+                    .isEqualTo(WorkflowPixels.MeasurementMode.FULL_RESOLUTION_WITH_ANNOTATIONS)));
+            scopeNote.managedProperty().bind(scopeNote.visibleProperty());
             if (workflow.previous() == null) {
                 ChangeListener<PixelClassifier> initialClassifier = new ChangeListener<>() {
                     @Override public void changed(javafx.beans.value.ObservableValue<? extends PixelClassifier> value,
@@ -232,7 +241,7 @@ final class ClassifierLoader {
             var form = new VBox(10, sourceCard, card("Create objects",
                     field("New object type", annotations, row(annotations, detections)), field("Process in", scope),
                     row(field("Minimum object area", area), field("Minimum hole area", hole)), areaUnits,
-                    objectOptions), card("Measurements", measurements), status);
+                    objectOptions), card("Measurements", measurements, measurementMode, scopeNote), status);
             var scroll = new ScrollPane(form);
             scroll.setFitToWidth(true);
             scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -242,7 +251,10 @@ final class ClassifierLoader {
                     .getVisualBounds().getHeight();
             scroll.setPrefViewportHeight(Math.max(320, Math.min(availableHeight - 110, 620)));
             VBox.setVgrow(scroll, javafx.scene.layout.Priority.ALWAYS);
-            root.getChildren().setAll(scroll, footer);
+            var heading = new Label("CI Pixel Classifier", WindowStyle.iconView(26));
+            heading.setGraphicTextGap(9);
+            heading.setStyle("-fx-font-weight: bold; -fx-font-size: 1.15em;");
+            root.getChildren().setAll(heading, scroll, footer);
             edit.setText("Save step");
             edit.setGraphic(null);
             CiUi.decorate(edit);
@@ -253,7 +265,7 @@ final class ClassifierLoader {
                         throw new IllegalArgumentException();
                     workflowResult = new WorkflowPixels.Settings(projects.getValue(), detections.isSelected(), min, minHole,
                             scope.getValue(), split.isSelected(), delete.isSelected(), ignored.isSelected(),
-                            select.isSelected(), measurements.isSelected());
+                            select.isSelected(), measurements.isSelected(), measurementMode.getValue());
                     stage.hide();
                 } catch (IllegalArgumentException invalid) {
                     status.setText("Enter non-negative areas.");

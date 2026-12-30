@@ -43,10 +43,27 @@ public final class WorkflowPixels {
         @Override public String toString() { return label; }
     }
 
+    enum MeasurementMode {
+        CLASSIFIER("New objects at classifier resolution"),
+        FULL_RESOLUTION("New objects at full resolution"),
+        FULL_RESOLUTION_WITH_ANNOTATIONS("New objects and all annotations at full resolution");
+
+        private final String label;
+        MeasurementMode(String label) { this.label = label; }
+        @Override public String toString() { return label; }
+    }
+
     record Settings(String classifier, boolean detections, double minimumArea, double minimumHole,
                     Region region, boolean split, boolean deleteExisting, boolean includeIgnored,
-                    boolean selectNew, boolean measurements) {
+                    boolean selectNew, boolean measurements, MeasurementMode measurementMode) {
+        Settings(String classifier, boolean detections, double minimumArea, double minimumHole, Region region,
+                 boolean split, boolean deleteExisting, boolean includeIgnored, boolean selectNew, boolean measurements) {
+            this(classifier, detections, minimumArea, minimumHole, region, split, deleteExisting,
+                    includeIgnored, selectNew, measurements, MeasurementMode.CLASSIFIER);
+        }
+
         Settings {
+            if (measurementMode == null) measurementMode = MeasurementMode.CLASSIFIER;
             if (!Double.isFinite(minimumArea) || minimumArea < 0 || !Double.isFinite(minimumHole) || minimumHole < 0)
                 throw new IllegalArgumentException("Enter non-negative areas.");
             if (region == null) region = Region.FULL_IMAGE;
@@ -54,6 +71,16 @@ public final class WorkflowPixels {
 
         static Settings defaults() {
             return new Settings(null, false, 0, 0, Region.FULL_IMAGE, false, false, false, false, true);
+        }
+    }
+
+    public static void validateRunSettings(JsonObject config) {
+        if (config.has("measurementMode")) {
+            try {
+                MeasurementMode.valueOf(config.get("measurementMode").getAsString());
+            } catch (RuntimeException invalid) {
+                throw new IllegalArgumentException("Select a valid pixel measurement mode.", invalid);
+            }
         }
     }
 
@@ -73,6 +100,7 @@ public final class WorkflowPixels {
     public static List<ProjectImageEntry<BufferedImage>> run(QuPathGUI gui, Project<BufferedImage> project,
             List<ProjectImageEntry<BufferedImage>> images, JsonObject config, Path folder,
             BooleanSupplier cancelled, BiConsumer<Double, String> progress) throws Exception {
+        validateRunSettings(config);
         var settings = new Gson().fromJson(config, Settings.class);
         if (settings == null || settings.classifier() == null || settings.classifier().isBlank())
             throw new IllegalArgumentException("Select a project pixel classifier before running.");
@@ -94,7 +122,7 @@ public final class WorkflowPixels {
             progress.accept(position, entry.getImageName() + " · Classifying");
             try (var server = data.getServer()) {
                 var created = createObjects(data, classifier, settings, selectedIds, cancelled,
-                        () -> progress.accept(position, entry.getImageName() + " · Measuring new objects"));
+                        () -> progress.accept(position, entry.getImageName() + " · Measuring objects"));
                 onViewerThread(gui, () -> {
                     check(cancelled);
                     if (gui != null && gui.getProject() != project) throw new CancellationException();
@@ -157,13 +185,18 @@ public final class WorkflowPixels {
             }
             check(cancelled);
             var created = List.copyOf(hierarchy.getSelectionModel().getSelectedObjects());
-            if (settings.measurements() && !created.isEmpty()) {
-                measuring.run();
+            if (settings.measurements()) {
+                // Expand only the measurement set. Selection and the returned creation list stay unchanged.
+                var targets = new java.util.LinkedHashSet<>(created);
+                if (settings.measurementMode() == MeasurementMode.FULL_RESOLUTION_WITH_ANNOTATIONS)
+                    hierarchy.getAnnotationObjects().stream().filter(WorkflowPixels::isArea).forEach(targets::add);
+                if (!targets.isEmpty()) measuring.run();
                 var server = data.getServer();
                 var statistics = EnumSet.allOf(ObjectMeasurements.Measurements.class);
                 var compartments = List.of(ObjectMeasurements.Compartments.CELL);
-                double downsample = Math.max(1, prediction.getDownsampleForResolution(0));
-                for (var object : created) {
+                double downsample = settings.measurementMode() == MeasurementMode.CLASSIFIER
+                        ? Math.max(1, prediction.getDownsampleForResolution(0)) : 1.0;
+                for (var object : targets) {
                     check(cancelled);
                     ObjectMeasurements.addShapeMeasurements(object, server.getPixelCalibration());
                     ObjectMeasurements.addIntensityMeasurements(server, object, downsample, statistics, compartments);

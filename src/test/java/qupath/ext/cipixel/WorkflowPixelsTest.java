@@ -72,6 +72,9 @@ class WorkflowPixelsTest {
                 """, WorkflowPixels.Settings.class);
         assertEquals(WorkflowPixels.Region.FULL_IMAGE, settings.region());
         assertFalse(settings.measurements());
+        assertEquals(WorkflowPixels.MeasurementMode.CLASSIFIER, settings.measurementMode());
+        assertThrows(IllegalArgumentException.class, () -> WorkflowPixels.validateRunSettings(
+                com.google.gson.JsonParser.parseString("{\"measurementMode\":\"UNKNOWN\"}").getAsJsonObject()));
         assertTrue(WorkflowPixels.Settings.defaults().measurements());
         try (var image = fixture()) {
             var classifier = PixelClassifiers.createThresholdClassifier(PixelCalibration.getDefaultInstance(), 0, 100,
@@ -84,12 +87,45 @@ class WorkflowPixelsTest {
         }
     }
 
+    @Test
+    void fullResolutionDoesNotChangeTheMaskOrTheSelection() throws Exception {
+        var plane = ImagePlane.getDefaultPlane();
+        var calibration = PixelCalibration.getDefaultInstance().createScaledInstance(2, 2);
+        var classifier = PixelClassifiers.createThresholdClassifier(calibration, 0, 100,
+                PathClass.fromString("Ignore*"), PathClass.fromString("Signal"));
+        double predictedArea = 0;
+        for (var mode : WorkflowPixels.MeasurementMode.values()) {
+            try (var image = fixture()) {
+                var old = PathObjects.createAnnotationObject(ROIs.createRectangleROI(0, 0, 100, 64, plane));
+                var detection = PathObjects.createDetectionObject(ROIs.createRectangleROI(1, 1, 3, 3, plane));
+                image.getHierarchy().addObjects(java.util.List.of(old, detection));
+                var settings = new WorkflowPixels.Settings("Threshold", false, 0, 0, WorkflowPixels.Region.FULL_IMAGE,
+                        false, false, false, true, true, mode);
+                var gson = new Gson();
+                assertEquals(settings, gson.fromJson(gson.toJson(settings), WorkflowPixels.Settings.class));
+                var created = WorkflowPixels.createObjects(image, classifier, settings, Set.of(), () -> false, () -> {});
+                assertEquals(1, created.size());
+                var obj = created.getFirst();
+                if (mode == WorkflowPixels.MeasurementMode.CLASSIFIER) predictedArea = obj.getROI().getArea();
+                assertEquals(predictedArea, obj.getROI().getArea());
+                assertEquals(Set.copyOf(created), image.getHierarchy().getSelectionModel().getSelectedObjects());
+                assertEquals(mode == WorkflowPixels.MeasurementMode.FULL_RESOLUTION_WITH_ANNOTATIONS,
+                        !old.getMeasurementList().isEmpty());
+                assertTrue(detection.getMeasurementList().isEmpty());
+                var key = obj.getMeasurementList().getNames().stream().filter(n -> n.endsWith(": Max")).findFirst().orElseThrow();
+                if (mode != WorkflowPixels.MeasurementMode.CLASSIFIER)
+                    assertEquals(255, obj.getMeasurementList().get(key));
+            }
+        }
+    }
+
     private static ImageData<BufferedImage> fixture() {
         var image = new BufferedImage(100, 64, BufferedImage.TYPE_BYTE_GRAY);
         for (int y = 10; y < 24; y++)
             for (int x : new int[]{10, 40, 75})
                 for (int i = x; i < x + 12; i++)
                     image.getRaster().setSample(i, y, 0, 200);
+        image.getRaster().setSample(14, 14, 0, 255);
         return new ImageData<>(new WrappedBufferedImageServer("workflow pixel fixture", image));
     }
 }
